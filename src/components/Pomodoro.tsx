@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from 'react';
 import { Orbitron } from 'next/font/google';
+import showNotification from '@/helpers/ShowNotification';
 const orbitron = Orbitron({ subsets: ["latin"], weight: ["700"] });
 const Pomodoro = () => {
     const [workDuration, setWorkDuration] = useState(25);
@@ -12,6 +13,22 @@ const Pomodoro = () => {
 
     const workSoundRef = useRef<HTMLAudioElement | null>(null);
     const breakSoundRef = useRef<HTMLAudioElement | null>(null);
+
+    const radius = 150;
+    const stroke = 10;
+
+    const normalizedRadius = radius - stroke * 2;
+
+    const circumference = normalizedRadius * 2 * Math.PI;
+
+    const totalSeconds =
+        mode === "work"
+            ? workDuration * 60
+            : breakDuration * 60;
+
+    const progress =
+        circumference -
+        (timeLeft / totalSeconds) * circumference;
 
     useEffect(() => {
         setMounted(true);
@@ -42,6 +59,12 @@ const Pomodoro = () => {
     };
 
     useEffect(() => {
+        if ("Notification" in window) {
+            Notification.requestPermission();
+        }
+    }, []);
+
+    useEffect(() => {
         let timer: NodeJS.Timeout;
         if(isRunning && timeLeft > 0) {
             timer = setInterval(() => {
@@ -57,13 +80,21 @@ const Pomodoro = () => {
             if(mode === 'work') {
                 workSoundRef.current?.play();
                 setMode('break');
-                setTimeLeft(5 * 60);
+                setTimeLeft(breakDuration * 60);
+                showNotification(
+                    "Pomodoro Finished 🍅",
+                    "Time to take a break!"
+                );
             } else {
                 if(breakSoundRef.current) {
                     fadeOut(breakSoundRef.current);
                 }
                 setMode('work');
-                setTimeLeft(25 * 60);
+                setTimeLeft(workDuration * 60);
+                showNotification(
+                    "Break Finished ☕",
+                    "Back to work!"
+                );
             }
             setIsRunning(false);
         } else {
@@ -73,6 +104,20 @@ const Pomodoro = () => {
         }
         return () => clearInterval(timer);
     }, [isRunning, timeLeft, mode])
+
+    useEffect(() => {
+        const emoji = mode === "work" ? "🍅" : "☕";
+
+        if (isRunning) {
+            document.title = `${emoji} ${formatTime(timeLeft)}`;
+        } else {
+            document.title = `Pomodoro Timer`;
+        }
+        return () => {
+            document.title = "Pomodoro Timer";
+        };
+    }, [timeLeft, isRunning, mode]);
+
 
     if (!mounted) return null
 
@@ -130,14 +175,56 @@ const Pomodoro = () => {
                     <span className={`${orbitron.className} text-md mb-6 font-bold`} onClick={handleApply}>Apply</span>
                 </button>
             </div>
-            <div className={`${orbitron.className} text-6xl mb-6 font-bold tracking-widest text-indigo-500 shadow-[0_0_20px_#7300ff] p-2`}>{formatTime(timeLeft)}</div>
-            <p className={`${orbitron.className} text-lg capitalize mb-6`}>{mode} Mode</p>
+            <div className="relative w-[400px] h-[400px] flex items-center justify-center p-4 mb-6">
+                <svg
+                    className="absolute"
+                    width="400"
+                    height="400"
+                >
+                    <circle
+                        stroke="#2f3657"
+                        fill="transparent"
+                        strokeWidth={10}
+                        r={normalizedRadius}
+                        cx="200"
+                        cy="200"
+                    />
+
+                    <circle
+                        stroke="#6366F1"
+                        fill="transparent"
+                        strokeWidth={10}
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={progress}
+                        r={normalizedRadius}
+                        cx="200"
+                        cy="200"
+                        transform="rotate(-90 200 200)"
+                        className="transition-all duration-1000"
+                    />
+                </svg>
+
+                <div className="z-10 text-center">
+                    <div
+                        className={`${orbitron.className} text-6xl text-indigo-400`}
+                    >
+                        {formatTime(timeLeft)}
+                    </div>
+
+                    <p className={`${orbitron.className} text-lg capitalize`}>
+                        {mode} Mode
+                    </p>
+                </div>
+            </div>
             <div className='space-x-4'>
                 <button onClick={handleStartPause} className={`${orbitron.className} bg-indigo-500 rounded-lg px-4 py-2 hover:bg-indigo-900 transition`}>{
                         isRunning ? 'Pause' : 'Start'
                     }</button>
                 <button onClick={handleReset} className={`${orbitron.className} bg-red-500 rounded-lg px-4 py-2 hover:bg-red-900 transition`}>Reset</button>
             </div>
+            {/* <div className={`${orbitron.className} text-6xl mb-6 font-bold tracking-widest text-indigo-500 shadow-[0_0_20px_#7300ff] p-2`}>{formatTime(timeLeft)}</div>
+            <p className={`${orbitron.className} text-lg capitalize mb-6`}>{mode} Mode</p> */}
         </div>
     )
 }
