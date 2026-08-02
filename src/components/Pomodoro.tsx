@@ -2,6 +2,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Orbitron } from 'next/font/google';
 import showNotification from '@/helpers/ShowNotification';
+import { Task } from '@/types/task';
+import TaskManagement from './TaskManagement';
+import CurrentTask from './CurrentTask';
+import TaskForm from './TaskForm';
 const orbitron = Orbitron({ subsets: ["latin"], weight: ["700"] });
 const Pomodoro = () => {
     const [workDuration, setWorkDuration] = useState(25);
@@ -11,8 +15,29 @@ const Pomodoro = () => {
     const [isRunning, setIsRunning] = useState(false);
     const [mode, setMode] = useState<'work' | 'break'>('work');
 
+    const [tasks, setTasks] = useState<Task[]>([
+        // {
+        //     id: '1',
+        //     title: 'Task 1',
+        //     completed: false,
+        //     pomodoroTarget: 4,
+        //     pomodoroCompleted: 2
+        // },
+        // {
+        //     id: '2',
+        //     title: 'Task 2',
+        //     completed: false,
+        //     pomodoroTarget: 3,
+        //     pomodoroCompleted: 1
+        // }
+    ]);
+    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+    const currentTask = tasks.find(
+        (task) => task.id === selectedTaskId
+    );
     const workSoundRef = useRef<HTMLAudioElement | null>(null);
     const breakSoundRef = useRef<HTMLAudioElement | null>(null);
+
 
     const radius = 150;
     const stroke = 10;
@@ -157,6 +182,12 @@ const Pomodoro = () => {
             fadeOut(breakSoundRef.current)
         }
     };
+
+    const handleAddTask = (task: Task) => {
+        setTasks((prev) => [...prev, task]);
+
+        setSelectedTaskId(task.id);
+    };
     return (
         <div className='flex flex-col bg-slate-900 justify-center min-h-screen items-center text-white'>
             <h1 className={`${orbitron.className} text-4xl mb-6 font-bold`}>Pomodoro Timer</h1>
@@ -222,6 +253,18 @@ const Pomodoro = () => {
                         isRunning ? 'Pause' : 'Start'
                     }</button>
                 <button onClick={handleReset} className={`${orbitron.className} bg-red-500 rounded-lg px-4 py-2 hover:bg-red-900 transition`}>Reset</button>
+            </div>
+            {/* Task Form */}
+            <div className="mt-8 w-full max-w-2xl">
+                <TaskForm onAddTask={handleAddTask} />
+            </div>
+            {/* Current Task */}
+            <div className="mt-8 w-full max-w-2xl">
+                <CurrentTask task={currentTask} />
+            </div>
+            {/* Task Management */}
+            <div className='mt-8 w-full max-w-2xl'>
+                <TaskManagement tasks={tasks} selectedTaskId={selectedTaskId} onSelectTask={setSelectedTaskId} />
             </div>
             {/* <div className={`${orbitron.className} text-6xl mb-6 font-bold tracking-widest text-indigo-500 shadow-[0_0_20px_#7300ff] p-2`}>{formatTime(timeLeft)}</div>
             <p className={`${orbitron.className} text-lg capitalize mb-6`}>{mode} Mode</p> */}
